@@ -4,39 +4,40 @@ declare(strict_types=1);
 
 namespace Misaf\VendraBlog\Database\Seeders;
 
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Misaf\VendraBlog\Database\Factories\BlogPostCategoryFactory;
 use Misaf\VendraBlog\Database\Factories\BlogPostFactory;
+use Misaf\VendraBlog\Models\BlogPost;
 use Misaf\VendraBlog\Models\BlogPostCategory;
-use Misaf\VendraSupport\Concerns\RequiresCurrentTenant;
-use Misaf\VendraSupport\Database\Seeders\DemoContentSeeder as BaseDemoContentSeeder;
+use Misaf\VendraSupport\Tenancy\Database\Seeders\DemoContentSeeder as BaseDemoContentSeeder;
 
 final class DemoContentSeeder extends BaseDemoContentSeeder
 {
-    use RequiresCurrentTenant;
+    protected const array FACTORIES = [BlogPostCategoryFactory::class, BlogPostFactory::class];
 
     protected function seedFactories(): void
     {
-        $this->currentTenantOrNull();
-
         BlogPostCategoryFactory::new()
-            ->enabled()
+            ->active()
             ->count(4)
             ->create()
-            ->each(fn(BlogPostCategory $blogPostCategory): mixed => BlogPostFactory::new()
+            ->each(fn (BlogPostCategory $blogPostCategory): mixed => BlogPostFactory::new()
                 ->forCategory($blogPostCategory)
-                ->enabled()
+                ->active()
                 ->count(3)
                 ->create());
     }
 
     /**
+     * Seed the fixtures idempotently, keyed on the first locale's slug.
+     *
+     * Store provisioning retries the whole seed list, so a partial run must be repeatable.
+     *
      * @param  list<array<string, mixed>>  $records
      */
     protected function seedFixtures(array $records): void
     {
-        $this->currentTenantOrNull();
-
         foreach ($records as $record) {
             $this->seedFixtureRecord($record);
         }
@@ -55,25 +56,31 @@ final class DemoContentSeeder extends BaseDemoContentSeeder
      *     name: non-empty-array<string, string>,
      *     description: non-empty-array<string, string>,
      *     slug: non-empty-array<string, string>,
-     *     status: bool,
+     *     active: bool,
      *     blog_posts: list<array{
      *         name: non-empty-array<string, string>,
      *         description: non-empty-array<string, string>,
      *         slug: non-empty-array<string, string>,
-     *         status: bool
+     *         active: bool
      *     }>
      * } $data
      */
     private function handleSeedFixtureRecord(array $data): void
     {
-        $blogPostCategory = BlogPostCategory::create([
-            'name'        => $data['name'],
-            'description' => $data['description'],
-            'slug'        => $data['slug'],
-            'status'      => $data['status'],
-        ]);
+        $slug = Arr::get($data, 'slug');
+        $locale = array_key_first($slug);
 
-        foreach ($data['blog_posts'] as $blogPostRecord) {
+        $blogPostCategory = BlogPostCategory::query()
+            ->where('slug->'.$locale, $slug[$locale])
+            ->first()
+            ?? BlogPostCategory::query()->create([
+                'name' => Arr::get($data, 'name'),
+                'description' => Arr::get($data, 'description'),
+                'slug' => Arr::get($data, 'slug'),
+                'active' => Arr::get($data, 'active'),
+            ]);
+
+        foreach (Arr::get($data, 'blog_posts') as $blogPostRecord) {
             $this->handleBlogPostFixtureRecord($blogPostCategory, $blogPostRecord);
         }
     }
@@ -83,16 +90,27 @@ final class DemoContentSeeder extends BaseDemoContentSeeder
      *     name: non-empty-array<string, string>,
      *     description: non-empty-array<string, string>,
      *     slug: non-empty-array<string, string>,
-     *     status: bool
+     *     active: bool
      * } $blogPostRecord
      */
     private function handleBlogPostFixtureRecord(BlogPostCategory $blogPostCategory, array $blogPostRecord): void
     {
+        $slug = Arr::get($blogPostRecord, 'slug');
+        $locale = array_key_first($slug);
+
+        $existingBlogPost = $blogPostCategory->blogPosts()
+            ->where('slug->'.$locale, $slug[$locale])
+            ->first();
+
+        if ($existingBlogPost instanceof BlogPost) {
+            return;
+        }
+
         $blogPostCategory->blogPosts()->create([
-            'name'        => $blogPostRecord['name'],
-            'description' => $blogPostRecord['description'],
-            'slug'        => $blogPostRecord['slug'],
-            'status'      => $blogPostRecord['status'],
+            'name' => Arr::get($blogPostRecord, 'name'),
+            'description' => Arr::get($blogPostRecord, 'description'),
+            'slug' => Arr::get($blogPostRecord, 'slug'),
+            'active' => Arr::get($blogPostRecord, 'active'),
         ]);
     }
 
@@ -102,12 +120,12 @@ final class DemoContentSeeder extends BaseDemoContentSeeder
      *     name: non-empty-array<string, string>,
      *     description: non-empty-array<string, string>,
      *     slug: non-empty-array<string, string>,
-     *     status: bool,
+     *     active: bool,
      *     blog_posts: list<array{
      *         name: non-empty-array<string, string>,
      *         description: non-empty-array<string, string>,
      *         slug: non-empty-array<string, string>,
-     *         status: bool
+     *         active: bool
      *     }>
      * }
      */
@@ -117,34 +135,34 @@ final class DemoContentSeeder extends BaseDemoContentSeeder
          *     name: non-empty-array<string, string>,
          *     description: non-empty-array<string, string>,
          *     slug: non-empty-array<string, string>,
-         *     status: bool,
+         *     active: bool,
          *     blog_posts: list<array{
          *         name: non-empty-array<string, string>,
          *         description: non-empty-array<string, string>,
          *         slug: non-empty-array<string, string>,
-         *         status: bool
+         *         active: bool
          *     }>
          * } $validated
          */
         $validated = Validator::make(
             data: $record,
             rules: [
-                'name'                       => ['required', 'array', 'min:1'],
-                'name.*'                     => ['required', 'string'],
-                'description'                => ['required', 'array', 'min:1'],
-                'description.*'              => ['required', 'string'],
-                'slug'                       => ['required', 'array', 'min:1'],
-                'slug.*'                     => ['required', 'string'],
-                'status'                     => ['required', 'boolean'],
-                'blog_posts'                 => ['required', 'array', 'list'],
-                'blog_posts.*'               => ['required', 'array:name,description,slug,status'],
-                'blog_posts.*.name'          => ['required', 'array', 'min:1'],
-                'blog_posts.*.name.*'        => ['required', 'string'],
-                'blog_posts.*.description'   => ['required', 'array', 'min:1'],
+                'name' => ['required', 'array', 'min:1'],
+                'name.*' => ['required', 'string'],
+                'description' => ['required', 'array', 'min:1'],
+                'description.*' => ['required', 'string'],
+                'slug' => ['required', 'array', 'min:1'],
+                'slug.*' => ['required', 'string'],
+                'active' => ['required', 'boolean'],
+                'blog_posts' => ['required', 'array', 'list'],
+                'blog_posts.*' => ['required', 'array:name,description,slug,active'],
+                'blog_posts.*.name' => ['required', 'array', 'min:1'],
+                'blog_posts.*.name.*' => ['required', 'string'],
+                'blog_posts.*.description' => ['required', 'array', 'min:1'],
                 'blog_posts.*.description.*' => ['required', 'string'],
-                'blog_posts.*.slug'          => ['required', 'array', 'min:1'],
-                'blog_posts.*.slug.*'        => ['required', 'string'],
-                'blog_posts.*.status'        => ['required', 'boolean'],
+                'blog_posts.*.slug' => ['required', 'array', 'min:1'],
+                'blog_posts.*.slug.*' => ['required', 'string'],
+                'blog_posts.*.active' => ['required', 'boolean'],
             ],
         )->validate();
 

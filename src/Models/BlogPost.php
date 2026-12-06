@@ -6,7 +6,9 @@ namespace Misaf\VendraBlog\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,9 +17,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Misaf\VendraBlog\Database\Factories\BlogPostFactory;
 use Misaf\VendraMultimedia\Concerns\HasDefaultMediaConversions;
+use Misaf\VendraSupport\Capabilities\HasOptionalTags;
 use Misaf\VendraSupport\Contracts\ShouldLogActivity;
-use Misaf\VendraSupport\Traits\BelongsToTenant;
-use Misaf\VendraSupport\Traits\HasOptionalTags;
+use Misaf\VendraSupport\Tenancy\BelongsToTenant;
 use Spatie\EloquentSortable\Sortable;
 use Spatie\EloquentSortable\SortableTrait;
 use Spatie\MediaLibrary\HasMedia;
@@ -35,31 +37,32 @@ use Spatie\Translatable\HasTranslations;
  * @property array<string, string> $description
  * @property array<string, string> $slug
  * @property int $position
- * @property bool $status
+ * @property bool $active
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property Carbon|null $deleted_at
  */
-#[Fillable(['blog_post_category_id', 'name', 'description', 'slug', 'position', 'status'])]
+#[Fillable(['blog_post_category_id', 'name', 'description', 'slug', 'position', 'active'])]
 #[Hidden(['tenant_id'])]
 #[UseFactory(BlogPostFactory::class)]
 final class BlogPost extends Model implements HasMedia, ShouldLogActivity, Sortable
 {
     use BelongsToTenant;
-
     use HasDefaultMediaConversions, InteractsWithMedia {
         HasDefaultMediaConversions::registerMediaConversions insteadof InteractsWithMedia;
     }
+
     /** @use HasFactory<BlogPostFactory> */
     use HasFactory;
 
     use HasOptionalTags;
     use HasTranslatableSlug;
-
     use HasTranslations;
     use SoftDeletes;
     use SortableTrait;
+
     public const string TAG_TYPE = 'blog';
+
     public const string MEDIA_COLLECTION = 'blogs/posts';
 
     /**
@@ -68,18 +71,12 @@ final class BlogPost extends Model implements HasMedia, ShouldLogActivity, Sorta
     public array $translatable = ['name', 'description', 'slug'];
 
     /**
-     * Pin sortable behavior regardless of the global `eloquent-sortable`
-     * configuration values: order on the `position` column and always assign
-     * the next position when creating.
-     *
-     * Note: `ignore_timestamps` cannot be pinned here because the package reads
-     * it directly from config (no per-model override), and it already defaults
-     * to `false` both in config and in the package.
+     * Pin the sortable behavior regardless of the global config.
      *
      * @var array{order_column_name: string, sort_when_creating: bool}
      */
     public array $sortable = [
-        'order_column_name'  => 'position',
+        'order_column_name' => 'position',
         'sort_when_creating' => true,
     ];
 
@@ -89,15 +86,25 @@ final class BlogPost extends Model implements HasMedia, ShouldLogActivity, Sorta
     protected function casts(): array
     {
         return [
-            'id'                    => 'integer',
-            'tenant_id'             => 'integer',
+            'id' => 'integer',
+            'tenant_id' => 'integer',
             'blog_post_category_id' => 'integer',
-            'name'                  => 'array',
-            'description'           => 'array',
-            'slug'                  => 'array',
-            'position'              => 'integer',
-            'status'                => 'boolean',
+            'name' => 'array',
+            'description' => 'array',
+            'slug' => 'array',
+            'position' => 'integer',
+            'active' => 'boolean',
         ];
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    #[Scope]
+    protected function active(Builder $query): Builder
+    {
+        return $query->where('active', true);
     }
 
     /**

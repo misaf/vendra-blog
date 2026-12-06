@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Misaf\VendraBlog\Providers;
 
 use Composer\InstalledVersions;
-
 use Filament\Panel;
 use Illuminate\Foundation\Console\AboutCommand;
 use Misaf\VendraBlog\BlogPlugin;
 use Misaf\VendraBlog\Console\Commands\SeedCommand;
 use Misaf\VendraSupport\Filament\Concerns\ResolvesConfiguredPanels;
-use Misaf\VendraSupport\Support\TenantSeeders;
+use Misaf\VendraSupport\Tenancy\TenantSeeders;
+use Misaf\VendraSupport\Tenancy\TenantTableRegistry;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
@@ -29,7 +29,7 @@ final class BlogServiceProvider extends PackageServiceProvider
             ->hasMigrations([
                 'create_blogs_table',
             ])
-            ->hasCommands(SeedCommand::class)
+            ->hasConsoleCommand(SeedCommand::class)
             ->hasInstallCommand(function (InstallCommand $command): void {
                 $command->askToStarRepoOnGitHub('misaf/vendra-blog');
             });
@@ -38,7 +38,7 @@ final class BlogServiceProvider extends PackageServiceProvider
     public function packageRegistered(): void
     {
         Panel::configureUsing(function (Panel $panel): void {
-            if ( ! $this->shouldRegisterOnPanel($panel->getId(), 'vendra-blog')) {
+            if (! $this->shouldRegisterOnPanel($panel->getId(), 'vendra-blog')) {
                 return;
             }
 
@@ -48,10 +48,9 @@ final class BlogServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        $this->app->make(TenantSeeders::class)->register('vendra-blog:seed', priority: 55);
+        $this->app->make(TenantTableRegistry::class)->register('blog_post_categories', 'blog_posts');
+        $this->app->make(TenantSeeders::class)->register(SeedCommand::class, priority: 55);
 
-        AboutCommand::add('Vendra Blog', fn() => ['Version' => InstalledVersions::getPrettyVersion('misaf/vendra-blog')]);
+        AboutCommand::add('Vendra Blog', fn (): array => ['Version' => InstalledVersions::getPrettyVersion('misaf/vendra-blog')]);
     }
-
-
 }

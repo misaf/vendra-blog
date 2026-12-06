@@ -10,14 +10,14 @@ Tenant-aware blog management for Vendra applications.
 
 ## Requirements
 
-- PHP 8.2+
-- Laravel 12
+- PHP 8.4+
+- Laravel 13
 - Filament 5
 - Livewire 4
 - Pest 4
 - Tailwind CSS 4
-- `misaf/vendra-tenant`
-- `misaf/vendra-activity-log`
+- `misaf/vendra-multimedia`
+- `misaf/vendra-support`
 
 Optional:
 
@@ -31,9 +31,10 @@ php artisan vendor:publish --tag=vendra-blog-migrations
 php artisan migrate
 ```
 
-Optional translations publish:
+Optional configuration and translations:
 
 ```bash
+php artisan vendor:publish --tag=vendra-blog-config
 php artisan vendor:publish --tag=vendra-blog-translations
 ```
 
@@ -48,7 +49,7 @@ use Misaf\VendraBlog\Models\BlogPostCategory;
 
 $category = BlogPostCategory::query()->create([
     'name' => ['en' => 'Announcements'],
-    'status' => true,
+    'active' => true,
 ]);
 ```
 
@@ -60,7 +61,7 @@ use Misaf\VendraBlog\Models\BlogPost;
 BlogPost::query()->create([
     'blog_post_category_id' => $category->id,
     'name' => ['en' => 'Welcome'],
-    'status' => true,
+    'active' => true,
 ]);
 ```
 
@@ -76,15 +77,20 @@ Blog imports neither Vendra Tagger nor Spatie Tags; the optional relationship is
 
 ## Filament
 
-Resources are available in the `Blogs` cluster on the `admin` panel:
+Resources are available in the shared `Content` cluster on the `admin` panel:
 
 - Blog Post Categories
 - Blog Posts
 
+Demo seeders use bundled JSON fixtures in production and when their declared factory classes are unavailable. Local monorepo development continues to use factories when they are autoloadable.
+
 ## Testing
 
+Run the package checks from the project root:
+
 ```bash
-composer test
+php artisan test --compact --testsuite=vendra-blog
+composer stan
 ```
 
 ## License

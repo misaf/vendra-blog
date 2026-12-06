@@ -4,30 +4,46 @@ declare(strict_types=1);
 
 namespace Misaf\VendraBlog\Filament\Clusters\Resources\BlogPosts;
 
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use LaraZeus\SpatieTranslatable\Resources\Concerns\Translatable;
-use Misaf\VendraBlog\Filament\Clusters\BlogsCluster;
 use Misaf\VendraBlog\Filament\Clusters\Resources\BlogPosts\Pages\CreateBlogPost;
 use Misaf\VendraBlog\Filament\Clusters\Resources\BlogPosts\Pages\EditBlogPost;
 use Misaf\VendraBlog\Filament\Clusters\Resources\BlogPosts\Pages\ListBlogPosts;
 use Misaf\VendraBlog\Filament\Clusters\Resources\BlogPosts\Pages\ViewBlogPost;
 use Misaf\VendraBlog\Filament\Clusters\Resources\BlogPosts\Schemas\BlogPostForm;
+use Misaf\VendraBlog\Filament\Clusters\Resources\BlogPosts\Schemas\BlogPostInfolist;
 use Misaf\VendraBlog\Filament\Clusters\Resources\BlogPosts\Tables\BlogPostTable;
 use Misaf\VendraBlog\Models\BlogPost;
+use Misaf\VendraSupport\Filament\Clusters\ContentCluster;
+use Misaf\VendraSupport\Filament\Concerns\InteractsWithTranslatedGlobalSearch;
+use Misaf\VendraSupport\Filament\Navigation\NavigationPriority;
 
 final class BlogPostResource extends Resource
 {
+    use InteractsWithTranslatedGlobalSearch;
     use Translatable;
 
     protected static ?string $model = BlogPost::class;
 
-    protected static ?int $navigationSort = 1;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
+
+    protected static ?int $navigationSort = NavigationPriority::BlogPosts->value;
 
     protected static ?string $slug = 'blog-posts';
 
-    protected static ?string $cluster = BlogsCluster::class;
+    protected static ?string $cluster = ContentCluster::class;
+
+    /**
+     * @return array<int, string>
+     */
+    protected static function translatableGlobalSearchAttributes(): array
+    {
+        return ['name', 'slug'];
+    }
 
     public static function getBreadcrumb(): string
     {
@@ -39,28 +55,23 @@ final class BlogPostResource extends Resource
         return __('vendra-blog::navigation.blog_post');
     }
 
-    public static function getNavigationGroup(): string
-    {
-        return __('vendra-blog::navigation.blog_management');
-    }
-
     public static function getNavigationLabel(): string
     {
-        return __('vendra-blog::navigation.blog_post');
+        return __('vendra-blog::navigation.blog_posts');
     }
 
     public static function getPluralModelLabel(): string
     {
-        return __('vendra-blog::navigation.blog_post');
+        return __('vendra-blog::navigation.blog_posts');
     }
 
     public static function getPages(): array
     {
         return [
-            'index'  => ListBlogPosts::route('/'),
+            'index' => ListBlogPosts::route('/'),
             'create' => CreateBlogPost::route('/create'),
-            'view'   => ViewBlogPost::route('/{record}'),
-            'edit'   => EditBlogPost::route('/{record}/edit'),
+            'view' => ViewBlogPost::route('/{record}'),
+            'edit' => EditBlogPost::route('/{record}/edit'),
         ];
     }
 
@@ -72,6 +83,11 @@ final class BlogPostResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return BlogPostForm::configure($schema);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return BlogPostInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table

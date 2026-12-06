@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Misaf\VendraBlog\Filament\Clusters\Resources\BlogPosts\RelationManagers;
 
+use BackedEnum;
 use Filament\Actions\CreateAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -26,6 +28,10 @@ final class BlogPostRelationManager extends RelationManager
 
     protected static string $relationship = 'blogPosts';
 
+    protected static string|BackedEnum|null $icon = Heroicon::OutlinedDocumentText;
+
+    protected static bool $isBadgeDeferred = true;
+
     protected static bool $isLazy = false;
 
     public static function getModelLabel(): string
@@ -33,9 +39,14 @@ final class BlogPostRelationManager extends RelationManager
         return __('vendra-blog::navigation.blog_post');
     }
 
+    public static function getPluralModelLabel(): string
+    {
+        return __('vendra-blog::navigation.blog_posts');
+    }
+
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
-        return __('vendra-blog::navigation.blog_post');
+        return __('vendra-blog::navigation.blog_posts');
     }
 
     public function isReadOnly(): bool
@@ -45,7 +56,7 @@ final class BlogPostRelationManager extends RelationManager
 
     public static function getBadge(Model $ownerRecord, string $pageClass): string
     {
-        if ( ! $ownerRecord instanceof BlogPostCategory) {
+        if (! $ownerRecord instanceof BlogPostCategory) {
             return (string) Number::format(0);
         }
 

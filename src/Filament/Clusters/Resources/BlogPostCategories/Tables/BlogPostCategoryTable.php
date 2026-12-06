@@ -13,22 +13,28 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\Size;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\Layout\Component as LayoutComponent;
-use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\QueryBuilder;
-use Filament\Tables\Filters\QueryBuilder\Constraints\BooleanConstraint;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Number;
 use Livewire\Component as Livewire;
 use Misaf\VendraBlog\Models\BlogPostCategory;
+use Misaf\VendraMultimedia\Filament\Tables\Columns\ModelImageColumn;
 use Misaf\VendraSupport\Filament\Concerns\HasDefaultAvatarImageUrl;
 use Misaf\VendraSupport\Filament\Concerns\InteractsWithTranslatedTableRecords;
+use Misaf\VendraSupport\Filament\Tables\Columns\CreatedAtColumn;
+use Misaf\VendraSupport\Filament\Tables\Columns\DescriptionColumn;
+use Misaf\VendraSupport\Filament\Tables\Columns\IsActiveToggleColumn;
+use Misaf\VendraSupport\Filament\Tables\Columns\RowIndexColumn;
+use Misaf\VendraSupport\Filament\Tables\Columns\SlugColumn;
+use Misaf\VendraSupport\Filament\Tables\Columns\UpdatedAtColumn;
+use Misaf\VendraSupport\Filament\Tables\Filters\QueryBuilder\Constraints\IsActiveConstraint;
+use Misaf\VendraSupport\Filament\Tables\Filters\QueryBuilder\Constraints\PositionConstraint;
 
 final class BlogPostCategoryTable
 {
@@ -41,79 +47,49 @@ final class BlogPostCategoryTable
          * @var array<int, Column|ColumnGroup|LayoutComponent> $columns
          */
         $columns = [
-            TextColumn::make('row')
-                ->label('#')
-                ->rowIndex(),
+            RowIndexColumn::make(),
 
-            SpatieMediaLibraryImageColumn::make('image')
-                ->alignCenter()
+            ModelImageColumn::make()
                 ->collection(BlogPostCategory::MEDIA_COLLECTION)
-                ->conversion('thumb-table')
-                ->defaultImageUrl(function (BlogPostCategory $record, Livewire $livewire): string {
-                    return static::defaultAvatarImageUrl(static::translatedAttribute($record, 'name', $livewire));
-                })
-                ->extraImgAttributes(['class' => 'saturate-50', 'loading' => 'lazy'])
-                ->label(__('vendra-blog::attributes.image'))
-                ->stacked(),
+                ->defaultImageUrl(fn (BlogPostCategory $record, Livewire $livewire): string => self::defaultAvatarImageUrl(self::translatedAttribute($record, 'name', $livewire))),
 
             BadgeableColumn::make('name')
                 ->alignStart()
-                ->description(function (Livewire $livewire, BlogPostCategory $record): string {
-                    return static::translatedAttribute($record, 'description', $livewire);
-                })
-                ->icon('heroicon-m-folder-plus')
                 ->label(__('vendra-blog::attributes.name'))
+                ->icon(Heroicon::Tag)
                 ->suffixBadges([
                     Badge::make('count')
-                        ->label(fn(BlogPostCategory $record): string => (string) Number::format(static::integerAttribute($record, 'blog_posts_count')))
+                        ->label(fn (BlogPostCategory $record): string => (string) Number::format(self::integerAttribute($record, 'blog_posts_count')))
                         ->size(Size::Small),
-                ]),
+                ])
+                ->suffix(''),
 
-            TextColumn::make('slug')
-                ->alignStart()
-                ->label(__('vendra-blog::attributes.slug'))
-                ->toggleable(isToggledHiddenByDefault: true),
+            DescriptionColumn::make()
+                ->state(fn (BlogPostCategory $record, Livewire $livewire): string => self::translatedAttribute($record, 'description', $livewire)),
 
-            ToggleColumn::make('status')
-                ->label(__('vendra-blog::attributes.status'))
-                ->onIcon('heroicon-m-bolt'),
+            SlugColumn::make(),
 
-            TextColumn::make('created_at')
-                ->alignCenter()
-                ->badge()
-                ->extraCellAttributes(['dir' => 'ltr'])
-                ->label(__('vendra-blog::attributes.created_at'))
-                ->sinceTooltip()
-                ->toggleable(isToggledHiddenByDefault: true)
-                ->unless(
-                    app()->isLocale('fa'),
-                    fn(TextColumn $column) => $column->jalaliDateTime('Y-m-d H:i', latinNumbers: true),
-                    fn(TextColumn $column) => $column->dateTime('Y-m-d H:i')
-                ),
+            IsActiveToggleColumn::make(),
 
-            TextColumn::make('updated_at')
-                ->alignCenter()
-                ->badge()
-                ->extraCellAttributes(['dir' => 'ltr'])
-                ->label(__('vendra-blog::attributes.updated_at'))
-                ->sinceTooltip()
-                ->toggleable(isToggledHiddenByDefault: true)
-                ->unless(
-                    app()->isLocale('fa'),
-                    fn(TextColumn $column) => $column->jalaliDateTime('Y-m-d H:i', latinNumbers: true),
-                    fn(TextColumn $column) => $column->dateTime('Y-m-d H:i')
-                ),
+            CreatedAtColumn::make(),
+
+            UpdatedAtColumn::make(),
         ];
 
         return $table
-            ->modifyQueryUsing(fn(Builder $query): Builder => $query->withCount('blogPosts'))
+            ->description(__('vendra-blog::tables.description.blog_post_categories'))
+            ->emptyStateHeading(__('vendra-blog::tables.empty_state.heading.blog_post_categories'))
+            ->emptyStateDescription(__('vendra-blog::tables.empty_state.description.blog_post_categories'))
+            ->emptyStateIcon(Heroicon::OutlinedFolder)
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount('blogPosts'))
             ->columns($columns)
             ->filters(
                 [
                     QueryBuilder::make()
                         ->constraints([
-                            BooleanConstraint::make('status')
-                                ->label(__('vendra-blog::attributes.status')),
+                            IsActiveConstraint::make(),
+
+                            PositionConstraint::make(),
                         ]),
                 ],
                 layout: FiltersLayout::AboveContentCollapsible,
@@ -132,8 +108,7 @@ final class BlogPostCategoryTable
                     DeleteBulkAction::make(),
                 ]),
             ])
-            ->defaultSort(column: 'position', direction: 'desc')
+            ->defaultSort(column: 'id', direction: 'desc')
             ->reorderable(column: 'position', direction: 'desc');
     }
-
 }
